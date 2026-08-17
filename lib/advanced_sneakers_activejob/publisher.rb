@@ -43,6 +43,11 @@ module AdvancedSneakersActiveJob
     private
 
     def bind_queue_to_delivery_exchange(queue)
+      # Both the declare and the bind run on the publish channel, so on a host
+      # that will never publish through the leveled topology this is not just
+      # wasted work: a refusal (403 ACCESS_REFUSED) would close that channel.
+      return unless ::AdvancedSneakersActiveJob.config.leveled_delivery_possible?
+
       delivery_exchange_name = ::AdvancedSneakersActiveJob::LeveledDelayedPublisher::DELIVERY_EXCHANGE
 
       delivery_exchange = queue.channel.topic(delivery_exchange_name, durable: true)

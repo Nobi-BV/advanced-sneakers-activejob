@@ -5,7 +5,7 @@ require 'logger'
 describe AdvancedSneakersActiveJob::Publisher do
   let(:delivery_exchange_name) { AdvancedSneakersActiveJob::LeveledDelayedPublisher::DELIVERY_EXCHANGE }
 
-  describe '#declare_republish_queue_binding (Mandatory override)' do
+  describe '#declare_republish_queue_binding (Mandatory override)', with_config: { delayed_delivery: :leveled } do
     # Bypass BunnyPublisher::Base#initialize so unit tests don't need a broker.
     let(:publisher) do
       p = described_class.allocate
@@ -81,9 +81,20 @@ describe AdvancedSneakersActiveJob::Publisher do
         publisher.declare_republish_queue_binding(queue)
       end
     end
+
+    context 'with legacy delayed delivery', with_config: { delayed_delivery: :legacy } do
+      it 'leaves the publish channel untouched, binding only to activejob via super' do
+        expect_any_instance_of(BunnyPublisher::Mandatory).to receive(:declare_republish_queue_binding).with(queue)
+
+        publisher.declare_republish_queue_binding(queue)
+
+        expect(queue_channel).not_to have_received(:topic)
+        expect(queue).not_to have_received(:bind)
+      end
+    end
   end
 
-  describe 'unrouted immediate publish auto-binds both exchanges', :rabbitmq do
+  describe 'unrouted immediate publish auto-binds both exchanges', :rabbitmq, with_config: { delayed_delivery: :leveled } do
     let(:connection) { Bunny.new(ENV.fetch('RABBITMQ_URL')).start }
     let(:logger) { Logger.new(IO::NULL) }
 

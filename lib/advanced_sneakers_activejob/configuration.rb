@@ -47,6 +47,20 @@ module AdvancedSneakersActiveJob
       ActiveSupport::Deprecation.warn('Republish connection is not used for bunny-publisher v0.2+')
     end
 
+    # Whether anything in this process may ever publish through the leveled
+    # topology, and so whether its topology is worth declaring and binding.
+    #
+    # delayed_delivery is resolved per publish and may be a callable, so a
+    # callable always counts as possible. Only a literal :legacy rules the
+    # leveled path out for the life of the process; hosts that stay on it never
+    # get the delay.delivery.x declares and bindings, which on a RabbitMQ user
+    # scoped to its own namespace would otherwise fail with 403 ACCESS_REFUSED.
+    def leveled_delivery_possible?
+      return true if delayed_delivery.respond_to?(:call)
+
+      ![:legacy, 'legacy'].include?(delayed_delivery)
+    end
+
     def sneakers
       custom_config = DEFAULT_SNEAKERS_CONFIG.deep_merge(config.sneakers || {})
 

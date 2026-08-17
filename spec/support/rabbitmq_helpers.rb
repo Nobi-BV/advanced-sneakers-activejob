@@ -28,6 +28,10 @@ module RabbitmqHelpers
       client.list_queues(vhost, columns: columns.join(','))
     end
 
+    def exchanges(columns: %w[name type durable])
+      client.list_exchanges(vhost, columns: columns.join(','))
+    end
+
     def messages(queue, ackmode: 'ack_requeue_true', count: 1, encoding: 'auto')
       client.get_messages(vhost, queue, ackmode: ackmode, count: count, encoding: encoding)
     end
@@ -55,7 +59,7 @@ module RabbitmqHelpers
     end
   end
 
-  delegate :reset_vhost, :queues, :messages, :bindings, to: :'RabbitmqHelpers.http_api', prefix: :rabbitmq
+  delegate :reset_vhost, :queues, :exchanges, :messages, :bindings, to: :'RabbitmqHelpers.http_api', prefix: :rabbitmq
 end
 
 RSpec.configure do |config|

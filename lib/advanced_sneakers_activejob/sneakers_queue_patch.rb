@@ -12,10 +12,16 @@ module AdvancedSneakersActiveJob
   # that bypass AdvancedSneakersActiveJob.define_consumer, and is independent
   # of the worker's handler.
   #
-  # The bind is deliberately NOT gated on config.delayed_delivery: it is a
-  # per-publish (potentially callable) setting, so its boot-time value proves
-  # nothing. An extra durable binding is inert while the leveled path is
-  # unused and makes flag flips safe in both directions.
+  # config.delayed_delivery is a per-publish (potentially callable) setting, so
+  # its boot-time value generally proves nothing and the bind stays ungated: an
+  # extra durable binding is inert while the leveled path is unused, and makes
+  # flag flips safe in both directions.
+  #
+  # A literal :legacy is the one value no publish can resolve away from. There
+  # the delivery exchange is never a destination, and declaring plus binding it
+  # only creates broker objects the deployment will never use — which on hosts
+  # whose RabbitMQ user is scoped to its own namespace fails the bind outright
+  # (403 ACCESS_REFUSED, read access to the exchange) on every queue subscribe.
   module SneakersQueuePatch
     class << self
       # Tracks bound queue names to warn about topic cross-matches:
@@ -41,6 +47,7 @@ module AdvancedSneakersActiveJob
 
     def bind_to_delayed_delivery_exchange
       return unless opts[:exchange] == AdvancedSneakersActiveJob.config.sneakers[:exchange]
+      return unless AdvancedSneakersActiveJob.config.leveled_delivery_possible?
 
       delivery_exchange = LeveledDelayedPublisher::DELIVERY_EXCHANGE
 

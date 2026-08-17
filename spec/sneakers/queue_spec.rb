@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 describe 'Sneakers::Queue patch' do
-  describe '#subscribe', :rabbitmq do
+  describe '#subscribe', :rabbitmq, with_config: { delayed_delivery: :leveled } do
     let(:connection) { Bunny.new(ENV.fetch('RABBITMQ_URL')).start }
     let(:opts) { AdvancedSneakersActiveJob.config.sneakers.merge(connection: connection) }
     let(:worker) { double('worker', opts: { handler: AdvancedSneakersActiveJob::Handler }) }
@@ -37,6 +37,23 @@ describe 'Sneakers::Queue patch' do
         queue.subscribe(worker)
 
         expect(routing_keys(queue: 'custom', exchange: 'delay.delivery.x')).to contain_exactly('#.custom', '#.custom_key')
+      end
+    end
+
+    context 'with legacy delayed delivery', with_config: { delayed_delivery: :legacy } do
+      it 'neither declares nor binds the delivery exchange' do
+        queue.subscribe(worker)
+
+        expect(routing_keys(queue: 'custom', exchange: 'activejob')).to eq(['custom'])
+        expect(rabbitmq_exchanges.map(&:name)).not_to include('delay.delivery.x')
+      end
+    end
+
+    context 'with a callable delayed delivery strategy', with_config: { delayed_delivery: -> { :legacy } } do
+      it 'still binds to delay.delivery.x, since the callable may later return :leveled' do
+        queue.subscribe(worker)
+
+        expect(routing_keys(queue: 'custom', exchange: 'delay.delivery.x')).to eq(['#.custom'])
       end
     end
 
