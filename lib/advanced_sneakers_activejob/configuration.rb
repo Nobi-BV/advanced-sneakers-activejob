@@ -1,24 +1,35 @@
 # frozen_string_literal: true
 
+require 'active_support/ordered_options'
+
 module AdvancedSneakersActiveJob
   # Advanced Sneakers adapter allows to patch Sneakers with custom configuration.
   # It is useful when already have Sneakers workers running and you want to run ActiveJob Sneakers process with another options.
   class Configuration
-    include ActiveSupport::Configurable
-
     DEFAULT_SNEAKERS_CONFIG = {
       exchange: 'activejob',
       handler: AdvancedSneakersActiveJob::Handler
     }.freeze
 
-    config_accessor(:handle_unrouted_messages) { true } # create queue/binding and re-publish if message is unrouted
-    config_accessor(:activejob_workers_strategy) { :include } # [:include, :exclude, :only]
-    config_accessor(:delay_proc) { ->(timestamp) { (timestamp - Time.now.to_f).round } } # seconds
-    config_accessor(:delayed_queue_prefix) { 'delayed' }
-    config_accessor(:retry_delay_proc) { ->(count) { AdvancedSneakersActiveJob::EXPONENTIAL_BACKOFF[count] } } # seconds
-    config_accessor(:log_level) { :info } # debug logs are too noizy because of Bunny
+    DEFAULTS = {
+      handle_unrouted_messages: true, # create queue/binding and re-publish if message is unrouted
+      activejob_workers_strategy: :include, # [:include, :exclude, :only]
+      delay_proc: ->(timestamp) { (timestamp - Time.now.to_f).round }, # seconds
+      delayed_queue_prefix: 'delayed',
+      retry_delay_proc: ->(count) { AdvancedSneakersActiveJob::EXPONENTIAL_BACKOFF[count] }, # seconds
+      log_level: :info, # debug logs are too noizy because of Bunny
+      publish_connection: nil
+    }.freeze
 
-    config_accessor(:publish_connection)
+    attr_reader :config
+
+    def initialize
+      @config = ActiveSupport::OrderedOptions.new
+      DEFAULTS.each { |key, value| config[key] = value }
+    end
+
+    delegate(*DEFAULTS.keys, to: :config)
+    delegate(*DEFAULTS.keys.map { |key| :"#{key}=" }, to: :config)
 
     def republish_connection=(_)
       ActiveSupport::Deprecation.warn('Republish connection is not used for bunny-publisher v0.2+')
